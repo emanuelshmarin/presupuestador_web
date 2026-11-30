@@ -26,6 +26,9 @@ try {
 } catch (PDOException $ex) {
     http_response_code(500);
     header("Content-Type: application/json; charset=UTF-8");
-    echo json_encode(["error" => "Error de conexión con la base de datos"]);
+    echo json_encode([
+        "error" => "Error de conexión con la base de datos",
+        "detalle" => $ex->getMessage()  // Añade temporalmente esta línea
+    ]);
     exit();
 }
