@@ -5,6 +5,12 @@ obtenerUsuarioAutenticado();
 
 header("Content-Type: application/json; charset=utf-8");
 
+// Contar caracteres sin necesitar la extensión mbstring
+function contarCaracteres(string $texto): int {
+    $cantidad = preg_match_all('/./us', $texto);
+    return $cantidad === false ? PHP_INT_MAX : $cantidad;
+}
+
 if ($_SERVER["REQUEST_METHOD"] !== "POST") {
     header("Allow: POST");
     http_response_code(405);
@@ -32,8 +38,8 @@ $numeroMatricula = $datos["nro_matricula"] ?? null;
 
 // Validar nombre y apellido
 if (
-    $nombre === "" || mb_strlen($nombre) > 100 ||
-    $apellido === "" || mb_strlen($apellido) > 100
+    $nombre === "" || contarCaracteres($nombre) > 100 ||
+    $apellido === "" || contarCaracteres($apellido) > 100
 ) {
     http_response_code(400);
     echo json_encode(["error" => "Ingresá un nombre y apellido válidos"], JSON_UNESCAPED_UNICODE);
@@ -41,7 +47,7 @@ if (
 }
 
 // Validar teléfono
-if (mb_strlen($telefono) > 20) {
+if (contarCaracteres($telefono) > 20) {
     http_response_code(400);
     echo json_encode(["error" => "El teléfono no puede superar los 20 caracteres"], JSON_UNESCAPED_UNICODE);
     exit;
@@ -50,7 +56,7 @@ if (mb_strlen($telefono) > 20) {
 // Validar email
 if (
     $email === "" ||
-    mb_strlen($email) > 100 ||
+    contarCaracteres($email) > 100 ||
     !filter_var($email, FILTER_VALIDATE_EMAIL)
 ) {
     http_response_code(400);
@@ -59,7 +65,10 @@ if (
 }
 
 // Validar UID de Firebase
-if ($firebaseUid === "" || mb_strlen($firebaseUid) > 128) {
+if (
+    $firebaseUid === "" ||
+    contarCaracteres($firebaseUid) > 128
+) {
     http_response_code(400);
     echo json_encode(["error" => "El identificador de Firebase no es válido"], JSON_UNESCAPED_UNICODE);
     exit;
@@ -102,7 +111,7 @@ try {
     $conexion->beginTransaction();
 
     // Insertar usuario en MySQL
-    // La contraseña queda en NULL porque la administra Firebase.
+    // Firebase administra la contraseña.
     $stmt = $conexion->prepare(
         "INSERT INTO usuario
         (nombre, apellido, telefono, email, pass, firebase_uid)
@@ -164,6 +173,8 @@ try {
         $error->getCode() === "23000" &&
         (int)($error->errorInfo[1] ?? 0) === 1062
     ) {
+        error_log("Conflicto de clave duplicada: " . $error->getMessage());
+
         http_response_code(409);
 
         echo json_encode([
